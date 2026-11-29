@@ -6,6 +6,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Config } from '../types';
 import { linesPerMinute, MAX_SCROLL_SPEED, MIN_SCROLL_SPEED } from '../utils/autoScroll';
 import '../styles/BottomBar.css';
+import { mod } from '../utils/platform';
 
 interface BottomBarProps {
   config: Config;
@@ -16,6 +17,8 @@ interface BottomBarProps {
   autoScrolling: boolean;
   onToggleAutoScroll: () => void;
   onScrollSpeed: (delta: number) => void;
+  // macOS without the Accessibility permission: Esc and Cmd+click can't unlock
+  lockKeysOnly?: boolean;
 }
 
 const ICON = {
@@ -90,12 +93,13 @@ function BottomBar({
   autoScrolling,
   onToggleAutoScroll,
   onScrollSpeed,
+  lockKeysOnly = false,
 }: BottomBarProps) {
   const speedTitle = `Scroll speed ${config.scrollSpeed} (${linesPerMinute(config.scrollSpeed)} lines/min)`;
   const lockButtonRef = useRef<HTMLButtonElement>(null);
 
   // While locked the window ignores the mouse, so the Rust mouse hook watches for
-  // Ctrl+click on the lock button instead. Tell it where the button is, in physical px.
+  // Ctrl+click (Cmd+click on macOS) on the lock button instead. Tell it where the button is, in physical px.
   useEffect(() => {
     if (!isLocked) return;
 
@@ -138,8 +142,17 @@ function BottomBar({
         // The only way to learn how to unlock while locked: a locked window gets no
         // hover, so a tooltip would never show
         <span className="lock-hint" role="status">
-          <span className="lock-hint-wide">Locked · Esc or Ctrl+click to unlock</span>
-          <span className="lock-hint-narrow">Esc / Ctrl+click to unlock</span>
+          {lockKeysOnly ? (
+            <>
+              <span className="lock-hint-wide">Locked · {mod()}+Shift+L to unlock</span>
+              <span className="lock-hint-narrow">{mod()}+Shift+L to unlock</span>
+            </>
+          ) : (
+            <>
+              <span className="lock-hint-wide">Locked · Esc or {mod()}+click to unlock</span>
+              <span className="lock-hint-narrow">Esc / {mod()}+click to unlock</span>
+            </>
+          )}
         </span>
       ) : (
         <>
@@ -193,7 +206,7 @@ function BottomBar({
           <button
             className={`control-button scroll-toggle${autoScrolling ? ' active' : ''}`}
             onClick={onToggleAutoScroll}
-            title={autoScrolling ? 'Pause auto-scroll (Ctrl+Shift+Space)' : 'Start auto-scroll (Ctrl+Shift+Space)'}
+            title={autoScrolling ? `Pause auto-scroll (${mod()}+Shift+Space)` : `Start auto-scroll (${mod()}+Shift+Space)`}
             aria-label={autoScrolling ? 'Pause auto-scroll' : 'Start auto-scroll'}
             aria-pressed={autoScrolling}
           >
@@ -225,7 +238,7 @@ function BottomBar({
         ref={lockButtonRef}
         className={`control-button lock-button ${isLocked ? 'locked' : ''}`}
         onClick={onToggleLock}
-        title={isLocked ? 'Unlock: Esc, or Ctrl+click here' : 'Lock (click-through enabled)'}
+        title={isLocked ? `Unlock: Esc, or ${mod()}+click here` : 'Lock (click-through enabled)'}
         aria-label={isLocked ? 'Unlock click-through' : 'Lock click-through'}
         aria-pressed={isLocked}
       >

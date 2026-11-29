@@ -1,5 +1,12 @@
 // MIT License - Copyright (c) 2026 ScreenPrompt Contributors
 
+import { IS_MAC } from './utils/platform';
+
+const WINDOWS_DEFAULT_FONT = '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif';
+// SF Pro, macOS's own font: by name, then as the system font (WebKit only exposes it
+// that way unless SF Pro is installed from Apple's developer fonts)
+const MAC_DEFAULT_FONT = '"SF Pro Text", "SF Pro", -apple-system, BlinkMacSystemFont, system-ui, sans-serif';
+
 export interface Config {
   // Window position (physical px) and size (logical px)
   x: number;
@@ -46,7 +53,7 @@ export const DEFAULT_CONFIG: Config = {
   width: 400,
   height: 200,
   opacity: 0.85,
-  fontFamily: '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
+  fontFamily: IS_MAC ? MAC_DEFAULT_FONT : WINDOWS_DEFAULT_FONT,
   fontSize: 18,
   fontColor: '#FFFFFF',
   bgColor: '#1C1C1E',
@@ -88,8 +95,8 @@ export const BG_COLORS = [
   '#0F2529', // dark teal
 ];
 
-export const FONT_FAMILIES = [
-  '"Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif',
+const WINDOWS_FONTS = [
+  WINDOWS_DEFAULT_FONT,
   'Arial, Helvetica, sans-serif',
   'Calibri, sans-serif',
   'Verdana, Geneva, Tahoma, sans-serif',
@@ -98,3 +105,23 @@ export const FONT_FAMILIES = [
   '"Times New Roman", Times, serif',
   'Georgia, serif',
 ];
+
+// macOS ships none of the Windows fonts above, so it gets its own list
+const MAC_FONTS = [
+  MAC_DEFAULT_FONT,
+  '"Helvetica Neue", Helvetica, Arial, sans-serif',
+  '"Avenir Next", Avenir, sans-serif',
+  'Verdana, Geneva, sans-serif',
+  'Menlo, Monaco, monospace',
+  '"Courier New", Courier, monospace',
+  '"Times New Roman", Times, serif',
+  'Georgia, serif',
+];
+
+export const FONT_FAMILIES = IS_MAC ? MAC_FONTS : WINDOWS_FONTS;
+
+/** A font stack's name in the Settings list: its first font */
+export function fontLabel(family: string): string {
+  if (family === MAC_DEFAULT_FONT) return 'SF Pro';
+  return family.split(',')[0].replace(/['"]/g, '').trim();
+}

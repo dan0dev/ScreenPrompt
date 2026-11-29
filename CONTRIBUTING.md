@@ -120,6 +120,12 @@ Test capture exclusion with:
 - Windows Snipping Tool
 - Microsoft Teams (desktop app)
 
+On macOS (experimental), look at the share from a second device: Zoom, Google Meet in Chrome and
+Teams were tested on macOS 26.7.3, so start there. `swift scripts/macos-window-check.swift` checks
+how macOS sees the running window (sharing state, level, no Dock icon) without touching it. Apple
+doesn't guarantee capture exclusion on macOS, so retest after macOS updates. Test results and what's
+still untested: [docs/macos-feasibility.md](docs/macos-feasibility.md).
+
 ## Architecture
 
 ```
@@ -136,7 +142,9 @@ screenprompt/
 │           ├── windows_api.rs   # Capture exclusion / click-through
 │           ├── dialog.rs        # Native task dialog, excluded from capture
 │           ├── keyboard_hook.rs # Esc to unlock while locked
-│           └── mouse_hook.rs    # Ctrl+click unlock and scrolling while locked
+│           ├── mouse_hook.rs    # Ctrl+click unlock and scrolling while locked
+│           ├── macos.rs         # macOS (experimental): capture exclusion, overlay window, dialog
+│           └── macos_input.rs   # macOS: locked-mode event tap (Esc, Cmd+click, Cmd+scroll)
 ├── readme.md              # User documentation
 ├── CONTRIBUTING.md        # This file
 └── LICENSE                # MIT License
@@ -156,6 +164,10 @@ receives no mouse input. Two low-level hooks, installed only while locked, handl
   typed into ScreenPrompt's own window, so `App` also handles Esc while the overlay has
   focus.
 
+On macOS one event tap (`macos_input.rs`) does both jobs, with **Cmd** (or Ctrl) instead of
+Ctrl. It needs the Accessibility permission; without it, `Cmd+Shift+L` and the menu-bar icon
+still unlock. Platform differences in the frontend go through `src/utils/platform.ts`.
+
 Global shortcuts (`useGlobalHotkeys.ts`) are limited to what must work while locked or
 unfocused; everything else is a plain keydown handler that only acts while the overlay
 is focused, so common shortcuts keep working in other apps.
@@ -174,8 +186,13 @@ is focused, so common shortcuts keep working in other apps.
 4. Download the `ScreenPrompt_<version>_x64-setup` artifact and upload
    `ScreenPrompt_<version>_x64-setup.exe` to the GitHub release. The in-app updater looks for an
    asset ending in `-setup.exe` on the latest release, so keep that name.
-5. End the release notes with this line, which SignPath requires on download pages:
-   `Code signing policy: https://github.com/dan0dev/ScreenPrompt#code-signing-policy`
+5. macOS (experimental): on a Mac, from the same `main` commit, run
+   `./scripts/build-macos-release.sh` in `screenprompt-tauri/`. It builds a universal,
+   ad-hoc-signed app and writes `src-tauri/target/release-macos/ScreenPrompt_<version>_universal.dmg`;
+   upload that to the same GitHub release. There's no Apple Developer ID yet, so it isn't
+   notarized: the release notes and README tell Mac users about **Open Anyway**.
+6. Once SignPath is set up, end the release notes with this line, which SignPath requires on
+   download pages: `Code signing policy: https://github.com/dan0dev/ScreenPrompt#code-signing-policy`
 
 Every version number is released once. To fix a release, ship a new version instead of
 replacing the installer of an existing one: each signed installer has to match one commit and one

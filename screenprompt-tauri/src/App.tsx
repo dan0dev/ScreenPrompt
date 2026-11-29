@@ -11,14 +11,13 @@ import {
 } from '@tauri-apps/api/window';
 import { listen } from '@tauri-apps/api/event';
 import { getVersion } from '@tauri-apps/api/app';
-import { message } from '@tauri-apps/plugin-dialog';
 import { readText, writeText } from '@tauri-apps/plugin-clipboard-manager';
 import { useConfig } from './hooks/useConfig';
 import { useUpdater } from './hooks/useUpdater';
 import { useGlobalHotkeys } from './hooks/useGlobalHotkeys';
 import { useUndoableReplace } from './hooks/useUndoableReplace';
 import { OPACITY_LEVELS, DEFAULT_CONFIG } from './types';
-import { hasReleaseNotes, showWhatsNew } from './utils/whatsNew';
+import { hasReleaseNotes, showNotice, showWhatsNew } from './utils/whatsNew';
 import { clampScrollSpeed } from './utils/autoScroll';
 import TitleBar from './components/TitleBar';
 import TextEditor from './components/TextEditor';
@@ -29,6 +28,7 @@ import SpeedBadge from './components/SpeedBadge';
 import UndoBar from './components/UndoBar';
 import ShortcutsPanel from './components/ShortcutsPanel';
 import './styles/App.css';
+import { IS_MAC, primaryModifier } from './utils/platform';
 
 const appWindow = getCurrentWindow();
 const NUDGE_PX = 20;
@@ -73,6 +73,9 @@ function App() {
   // saved, so every launch starts hidden again.
   const [captureVisible, setCaptureVisible] = useState(false);
   const [captureNotice, setCaptureNotice] = useState(false);
+  // macOS without the Accessibility permission: the locked-mode input tap can't run,
+  // so only the lock shortcut unlocks (shown in the bottom bar and lock tip)
+  const [lockKeysOnly, setLockKeysOnly] = useState(false);
 
   // Text being edited. null until the user types, so the saved text shows until then.
   const [draftText, setDraftText] = useState<string | null>(null);
@@ -94,10 +97,7 @@ function App() {
       if (!config.firstRunShown) {
         try {
           const noticeText = await invoke<string>('show_ethical_notice');
-          await message(noticeText, {
-            title: 'ScreenPrompt - Important Notice',
-            kind: 'warning',
-          });
+          await showNotice(noticeText);
           await setConfig({ firstRunShown: true });
         } catch (error) {
           console.error('Failed to show ethical notice:', error);
@@ -130,9 +130,12 @@ function App() {
     setIsLocked(locked);
 
     if (locked) {
-      await invoke('install_scroll_hook', { window: appWindow }).catch((e: unknown) =>
-        console.error('Scroll hook install failed:', e),
-      );
+      await invoke('install_scroll_hook', { window: appWindow })
+        .then(() => setLockKeysOnly(false))
+        .catch((e: unknown) => {
+          console.error('Scroll hook install failed:', e);
+          if (IS_MAC) setLockKeysOnly(true);
+        });
       await invoke('install_keyboard_hook').catch((e: unknown) =>
         console.error('Keyboard hook install failed:', e),
       );
@@ -270,6 +273,9 @@ function App() {
       }
 
       await appWindow.show();
+      await invoke('set_overlay_visible', { visible: true }).catch((e: unknown) =>
+        console.error('Failed to set overlay visibility:', e),
+      );
 
       if (config.locked) {
         await applyLock(true).catch((e: unknown) => console.error('Failed to restore lock:', e));
@@ -401,6 +407,11 @@ function App() {
       await appWindow.setFocus();
       setIsVisible(true);
     }
+    // macOS: the input tap ignores a hidden overlay, and hiding from capture is
+    // applied again on show (no-op on Windows)
+    await invoke('set_overlay_visible', { visible: !isVisible }).catch((e: unknown) =>
+      console.error('Failed to set overlay visibility:', e),
+    );
   }, [isVisible]);
 
   // Font size controls
@@ -498,6 +509,18 @@ function App() {
     await appWindow.close();
   }, []);
 
+  // macOS menu-bar icon (there's no Dock icon or menu bar): show / hide, and quit
+  // through the same path as the shortcut, so unsaved text is flushed first
+  useEffect(() => {
+    if (!IS_MAC) return;
+    const unlistenToggle = listen('tray-toggle-visibility', () => { toggleVisibility(); });
+    const unlistenQuit = listen('tray-quit', () => { quit(); });
+    return () => {
+      unlistenToggle.then((fn) => fn());
+      unlistenQuit.then((fn) => fn());
+    };
+  }, [toggleVisibility, quit]);
+
   // Copy all text. The clipboard goes through the native plugin: the web clipboard
   // API makes WebView2 pop a permission prompt.
   const copyAll = useCallback(async () => {
@@ -541,7 +564,7 @@ function App() {
   useEffect(() => {
     if (!undoable) return;
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.ctrlKey && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
+      if (primaryModifier(e) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
         e.stopPropagation();
         undo();
@@ -658,7 +681,7 @@ function App() {
             />
           )}
 
-          {showLockTip && isLocked && <LockTip />}
+          {showLockTip && isLocked && <LockTip keysOnly={lockKeysOnly} />}
 
           <BottomBar
             config={config}
@@ -669,6 +692,7 @@ function App() {
             autoScrolling={autoScrolling}
             onToggleAutoScroll={toggleAutoScroll}
             onScrollSpeed={changeScrollSpeed}
+            lockKeysOnly={lockKeysOnly}
           />
         </>
       )}

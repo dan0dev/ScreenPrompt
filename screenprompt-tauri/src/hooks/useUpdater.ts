@@ -8,6 +8,7 @@ import { writeFile, BaseDirectory } from '@tauri-apps/plugin-fs';
 import { exit } from '@tauri-apps/plugin-process';
 import { confirm } from '@tauri-apps/plugin-dialog';
 import { checkForUpdates } from '../utils/updateChecker';
+import { IS_MAC } from '../utils/platform';
 
 interface UpdaterState {
   checked: boolean; // true once the update check has completed
@@ -38,7 +39,9 @@ export function useUpdater(autoCheck: boolean) {
 
   // Check for updates and auto-prompt the user
   useEffect(() => {
-    if (!autoCheck || !appVersion) return;
+    // macOS (experimental) has no release download yet; the Windows installer must
+    // never be offered there
+    if (!autoCheck || !appVersion || IS_MAC) return;
 
     const checkAndPrompt = async () => {
       const info = await checkForUpdates(appVersion);

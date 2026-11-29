@@ -1,15 +1,15 @@
 // MIT License - Copyright (c) 2026 ScreenPrompt Contributors
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-shell';
-import { message } from '@tauri-apps/plugin-dialog';
 import type { Config } from '../types';
-import { TEXT_COLORS, BG_COLORS, FONT_FAMILIES } from '../types';
+import { TEXT_COLORS, BG_COLORS, FONT_FAMILIES, fontLabel } from '../types';
 import { linesPerMinute, MAX_SCROLL_SPEED, MIN_SCROLL_SPEED } from '../utils/autoScroll';
-import { STORIES_URL } from '../utils/whatsNew';
+import { STORIES_URL, showNotice } from '../utils/whatsNew';
 import ShortcutsPanel from './ShortcutsPanel';
 import '../styles/Settings.css';
+import { IS_MAC } from '../utils/platform';
 
 interface SettingsProps {
   config: Config;
@@ -25,6 +25,14 @@ interface SettingsProps {
 
 function Settings({ config, setConfig, onClose, appVersion, updateAvailable, updateVersion, onUpdateInstall, layout }: SettingsProps) {
   const [showShortcuts, setShowShortcuts] = useState(false);
+  // macOS (experimental): whether the window still asks to be left out of capture
+  const [captureStatus, setCaptureStatus] = useState<string | null>(null);
+  useEffect(() => {
+    if (!IS_MAC) return;
+    invoke<string>('capture_exclusion_status')
+      .then(setCaptureStatus)
+      .catch((e: unknown) => console.error('Failed to read capture status:', e));
+  }, []);
   const [opacity, setOpacity] = useState(config.opacity);
   const [fontFamily, setFontFamily] = useState(config.fontFamily);
   const [fontSize, setFontSize] = useState(config.fontSize);
@@ -93,10 +101,7 @@ function Settings({ config, setConfig, onClose, appVersion, updateAvailable, upd
   const handleShowNotice = async () => {
     try {
       const noticeText = await invoke<string>('show_ethical_notice');
-      await message(noticeText, {
-        title: 'ScreenPrompt - Important Notice',
-        kind: 'warning',
-      });
+      await showNotice(noticeText);
     } catch (error) {
       console.error('Failed to show notice:', error);
     }
@@ -158,7 +163,7 @@ function Settings({ config, setConfig, onClose, appVersion, updateAvailable, upd
               <select id="font-family" value={fontFamily} onChange={handleFontFamilyChange} className="select-input">
                 {FONT_FAMILIES.map((family) => (
                   <option key={family} value={family}>
-                    {family.split(',')[0].replace(/['"]/g, '')}
+                    {fontLabel(family)}
                   </option>
                 ))}
               </select>
@@ -260,6 +265,9 @@ function Settings({ config, setConfig, onClose, appVersion, updateAvailable, upd
               />
             </div>
 
+            {/* macOS (experimental) has no update download yet; position presets are
+                Control+Option on every layout there */}
+            {!IS_MAC && (
             <label className="toggle" htmlFor="auto-updates">
               <span className="toggle-text">Check for updates on startup</span>
               <input
@@ -270,7 +278,9 @@ function Settings({ config, setConfig, onClose, appVersion, updateAvailable, upd
               />
               <span className="toggle-track" aria-hidden="true" />
             </label>
+            )}
 
+            {!IS_MAC && (
             <div className="control-field">
               <span className="field-label">Keyboard layout</span>
               <div className="segmented" role="group" aria-label="Keyboard layout">
@@ -286,13 +296,21 @@ function Settings({ config, setConfig, onClose, appVersion, updateAvailable, upd
                 ))}
               </div>
             </div>
+            )}
           </div>
         </section>
       </div>
 
       <div className="settings-version-info">
         <span className="version-label">v{appVersion}</span>
-        {updateAvailable ? (
+        {IS_MAC ? (
+          <span
+            className="version-up-to-date"
+            title="Tested on macOS 26.7.3 with Zoom, Google Meet in Chrome and Microsoft Teams. Other apps and macOS versions are untested."
+          >
+            macOS · experimental{captureStatus && ` · ${captureStatus === 'hidden' ? 'hidden from screen sharing' : `NOT hidden: ${captureStatus}`}`}
+          </span>
+        ) : updateAvailable ? (
           <button className="version-update-link" onClick={onUpdateInstall}>
             v{updateVersion} available — install now
           </button>
