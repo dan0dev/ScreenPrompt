@@ -36,10 +36,10 @@
   </tr>
   <tr>
     <td align="center">
-      <img src="https://i.imgur.com/wAmlwOe.png" width="400">
+      <img src="assets/readme/you-see.webp" width="400" alt="Your screen during a product demo: a dashboard with the ScreenPrompt window and its notes on top">
     </td>
     <td align="center">
-      <img src="https://i.imgur.com/G7RpK9e.png" width="400">
+      <img src="assets/readme/they-see.webp" width="400" alt="The same screen in a share or recording: the dashboard, with no ScreenPrompt window">
     </td>
   </tr>
 </table>
