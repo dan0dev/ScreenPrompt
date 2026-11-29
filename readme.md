@@ -192,18 +192,6 @@ How do you use ScreenPrompt? Tell us in [this discussion](../../discussions/51):
 for, how it feels, and what's missing. Many of the stories will appear on the upcoming
 ScreenPrompt website (only if you say it's OK).
 
-## Code signing policy
-
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by
-[SignPath Foundation](https://signpath.org).
-
-- Committers and reviewers: [dan0dev](https://github.com/dan0dev)
-- Approvers: [dan0dev](https://github.com/dan0dev)
-- Privacy policy: see [Privacy](#privacy)
-
-Signed releases are built by [GitHub Actions](.github/workflows/release.yml) from the source code
-in this repository, and each one is approved by hand before it is signed.
-
 ---
 
 [MIT License](LICENSE) · [Contributing](CONTRIBUTING.md)
