@@ -6,7 +6,8 @@
 
 <p align="center">
   <b>Notes only you can see.</b><br>
-  A transparent overlay for Windows that stays invisible in screen shares and recordings.
+  Invisible notes and a teleprompter for Windows: on top of everything, hidden from Zoom, Teams,<br>
+  Google Meet, OBS and Discord screen sharing, recordings and screenshots. Free and open source.
 </p>
 
 <p align="center">
