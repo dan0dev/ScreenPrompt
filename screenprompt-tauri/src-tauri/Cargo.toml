@@ -1,6 +1,6 @@
 [package]
 name = "screenprompt"
-version = "1.2.0"
+version = "1.3.0"
 description = "Transparent overlay excluded from screen capture"
 authors = ["ScreenPrompt Contributors"]
 license = "MIT"
@@ -21,7 +21,7 @@ tauri-build = { version = "2.7.3", features = [] }
 serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 log = "0.4"
-tauri = { version = "2.12.4", features = [] }
+tauri = { version = "2.12.4", features = ["macos-private-api"] }
 tauri-plugin-log = "2"
 tauri-plugin-store = "2"
 tauri-plugin-dialog = "2"
@@ -30,6 +30,11 @@ tauri-plugin-global-shortcut = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-process = "2"
 tauri-plugin-clipboard-manager = "2"
+
+# macOS (experimental): the menu-bar icon, and Objective-C calls for the overlay window
+[target.'cfg(target_os = "macos")'.dependencies]
+tauri = { version = "2.12.4", features = ["macos-private-api", "tray-icon"] }
+objc2 = "0.6"
 
 [target.'cfg(windows)'.dependencies]
 windows = { version = "0.58", features = [

@@ -2,6 +2,7 @@
 
 import type { UndoAction } from '../hooks/useUndoableReplace';
 import '../styles/UndoBar.css';
+import { mod } from '../utils/platform';
 
 interface UndoBarProps {
   action: UndoAction;
@@ -20,7 +21,7 @@ function UndoBar({ action, onUndo, aboveFormatBar }: UndoBarProps) {
   return (
     <div className={`undo-bar${aboveFormatBar ? ' above-format-bar' : ''}`} role="status">
       <span className="undo-message">{MESSAGES[action]}</span>
-      <button className="undo-button" onClick={onUndo} title="Undo (Ctrl+Z)">
+      <button className="undo-button" onClick={onUndo} title={`Undo (${mod()}+Z)`}>
         Undo
       </button>
     </div>

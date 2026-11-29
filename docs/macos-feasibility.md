@@ -1,6 +1,23 @@
-# Could ScreenPrompt run on macOS?
+# ScreenPrompt on macOS
 
-Research notes, 2026-11-29. Not a plan yet: the main question below has to be tested first.
+Research notes (2026-11-29), the test results, and how the experimental macOS version works.
+
+## Status: experimental, released in 1.3.0
+
+ScreenPrompt 1.3.0 ships for both Windows and Mac from the same code (one version number for
+both). The Mac download is a universal, ad-hoc-signed `.dmg`: not notarized by Apple yet, so macOS
+asks for **Open Anyway** on first launch.
+
+- **Tested on macOS 26.7.3 (Tahoe, build 25G342), Apple silicon:** a window with
+  `sharingType = .none` was **not visible** in screen sharing in Zoom 7.2.5, Google Meet in
+  Chrome and Microsoft Teams. The orange control mode (normal window) was visible, so the shares
+  themselves worked.
+- **Not tested yet:** QuickTime and Cmd+Shift+5 recordings, OBS, Discord, single-window sharing
+  versus whole-screen sharing in each app, other Macs, other macOS versions (14, 15, 27), Intel
+  Macs.
+- **Not guaranteed:** Apple says there is no public API for preventing capture, so any macOS
+  update can change this. Retest on every new macOS version (see
+  [Testing the macOS build](#testing-the-macos-build)).
 
 ## Short answer
 
@@ -66,7 +83,7 @@ in `generate_handler!` without a `cfg`, so as written it won't build on macOS.
 A bonus on Mac: transparent windows really are see-through there, so the opacity setting could
 show the screen behind the notes instead of only dimming them.
 
-## Next step: test before building
+## The test that was run
 
 The Macs we'd target run macOS 26, which is exactly the version nobody has tested properly.
 
@@ -80,11 +97,63 @@ The Macs we'd target run macOS 26, which is exactly the version nobody has teste
    - OBS
 
    Test both whole-screen and single-window sharing.
-3. The results decide what comes next:
-   - **Hidden in Zoom, Meet and Teams:** the full port is worth doing, roughly one to two weeks of
-     focused work.
-   - **Visible:** a Mac version can still ship, presented honestly as "share a window and your notes
-     stay private". It shouldn't be called the same as the Windows version.
+3. Result on macOS 26.7.3: hidden in Zoom, Meet and Teams, so the port was built (see below).
+
+## The experimental macOS build
+
+One app for both platforms: the same frontend, with the Windows-specific parts given macOS
+counterparts in `src-tauri/src/macos.rs` and `src-tauri/src/macos_input.rs`.
+
+| What | Windows | macOS (experimental) |
+|---|---|---|
+| Hidden from capture | `WDA_EXCLUDEFROMCAPTURE` | `sharingType = .none` (Tauri content protection), applied at launch and again on every show |
+| On top | always on top | status window level, on every Space and over full-screen apps |
+| No taskbar / Dock entry | skip taskbar | no Dock icon (accessory app), menu-bar icon with Show / Hide, Unlock, Quit |
+| Click-through | `WS_EX_TRANSPARENT` | the window ignores the mouse |
+| Locked-mode Esc, Ctrl+click, Ctrl+wheel | low-level hooks | one event tap; Cmd (or Ctrl) +click / +scroll. Needs the Accessibility permission, asked once per launch at most, on the first lock |
+| Without that permission | n/a | locked mode still works; unlock with Cmd+Shift+L or the menu-bar icon (the bottom bar says so) |
+| Shortcuts | Ctrl | Cmd. Quit is Cmd+Q (Cmd+Shift+Q is Log Out), panic close Cmd+Shift+Esc, position presets Control+Option+1–9, font size Cmd+Shift+= / - / 0, clear Cmd+Shift+Backspace, shortcut list F1 or Cmd+/ |
+| Updates | in-app installer | off: there's no macOS release download yet |
+| Fonts | Windows fonts (Segoe UI by default) | macOS fonts (SF Pro by default) |
+| Marked experimental | n/a | title bar tag, first-run notice, Settings footer (with a live "hidden from screen sharing" status) |
+
+Bugs fixed on Windows that were checked for on macOS:
+
+- **Lock trap (#43):** Esc, Cmd+click, the lock shortcut and the menu-bar icon all unlock; the
+  shortcut and icon work even without the Accessibility permission.
+- **Shortcut hijacking (#43):** only the shortcuts that must work while locked are global, and
+  none of them is a macOS system shortcut (Log Out, screenshots, Cmd+Option+digits).
+- **Lost last keystrokes on quit (#43):** Tauri's default macOS menu quits at once; it's replaced
+  by a menu whose Quit saves first, like the menu-bar icon. Close Window and Minimize are left out,
+  since a minimized overlay with no Dock icon would be hard to get back.
+- **Updater offering the wrong installer (#16, #35):** update checks are off on macOS, so the
+  Windows installer is never offered there.
+- **Scroll while locked (#15, #45, #46):** plain scrolling reaches the app behind; Cmd+scroll
+  over the overlay moves the notes (mouse wheels and trackpads).
+- **Click-through not reaching the web view (1.1.0):** macOS's ignore-mouse covers the whole
+  window, web view included.
+- **A system prompt in the middle of a share:** the Accessibility prompt shows at most once per
+  launch, not on every lock.
+
+## Testing the macOS build
+
+Build and run (from `screenprompt-tauri/`):
+
+```bash
+npm install
+npm run tauri:build:mac
+open src-tauri/target/release/bundle/macos/ScreenPrompt.app
+```
+
+Then check:
+
+1. `swift scripts/macos-window-check.swift`: reads how macOS sees the window (sharing state 0,
+   window level 25, no Dock icon). Read-only.
+2. Share your screen in Zoom, Meet and Teams and look from another device: the overlay must not
+   show. Repeat after every macOS update.
+3. Lock (Cmd+Shift+L): clicks and scrolling reach the app behind; Esc and Cmd+click on the lock
+   icon unlock (after allowing Accessibility); Cmd+scroll moves the notes.
+4. Quit with Cmd+Q right after typing, then reopen: the last words are still there.
 
 ## Sources
 

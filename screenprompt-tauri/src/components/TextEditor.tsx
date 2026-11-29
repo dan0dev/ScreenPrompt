@@ -15,6 +15,7 @@ import { tablePreview } from '../editor/tables';
 import { formatTransaction, linkAt, type FormatStyle } from '../editor/commands';
 import FormatBar from './FormatBar';
 import '../styles/TextEditor.css';
+import { primaryModifier } from '../utils/platform';
 
 interface TextEditorProps {
   config: Config;
@@ -44,10 +45,10 @@ const format = (style: FormatStyle) => (view: EditorView) => {
   return true;
 };
 
-// Ctrl+click opens a link in the browser (a plain click places the cursor)
+// Ctrl+click (Cmd+click on macOS) opens a link in the browser (a plain click places the cursor)
 const linkClicks = EditorView.domEventHandlers({
   mousedown(event, view) {
-    if (!event.ctrlKey || event.button !== 0) return false;
+    if (!primaryModifier(event) || event.button !== 0) return false;
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
     const url = pos === null ? null : linkAt(view.state, pos);
     if (!url || !/^(https?:|mailto:)/i.test(url)) return false;

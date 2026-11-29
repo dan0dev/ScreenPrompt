@@ -4,6 +4,8 @@
 // useGlobalHotkeys, TextEditor and App; shortcuts.test.ts checks this list
 // against those, so a changed key can't leave the sheet out of date.
 
+import { IS_MAC } from './platform';
+
 export interface Shortcut {
   // One or more key combos, e.g. ['Ctrl+Shift+,', 'Ctrl+Shift+.'] for a pair
   keys: string[];
@@ -16,8 +18,10 @@ export interface ShortcutGroup {
   items: Shortcut[];
 }
 
-/** Position preset modifier: Ctrl+Alt is AltGr on Hungarian keyboards, so they use Ctrl+Shift */
-export function positionModifier(layout: string): string {
+/** Position preset modifier: Ctrl+Alt is AltGr on Hungarian keyboards, so they use
+ * Ctrl+Shift. macOS uses Control+Option on every layout (see useGlobalHotkeys). */
+export function positionModifier(layout: string, mac: boolean = IS_MAC): string {
+  if (mac) return 'Control+Option';
   return layout === 'hu' ? 'Ctrl+Shift' : 'Ctrl+Alt';
 }
 
@@ -30,8 +34,43 @@ const DEV_GROUP: ShortcutGroup | null = __LOCAL_BUILD__
   }
   : null;
 
-export function shortcutGroups(layout: string, dev: boolean = __LOCAL_BUILD__): ShortcutGroup[] {
-  const pos = positionModifier(layout);
+/**
+ * macOS: the same list with Cmd for Ctrl, and the keys that move there: Quit is Cmd+Q
+ * (Cmd+Shift+Q is Log Out), panic close Cmd+Shift+Esc, and keys most Mac keyboards
+ * lack (PageUp, Home, Delete, F1 without fn) get stand-ins.
+ */
+function macGroups(groups: ShortcutGroup[]): ShortcutGroup[] {
+  const replace: Record<string, string[]> = {
+    'Ctrl+Shift+Q': [],
+    'Ctrl+Shift+F1': ['Cmd+Shift+Esc'],
+    'Ctrl+Shift+PageUp': ['Cmd+Shift+='],
+    'Ctrl+Shift+PageDown': ['Cmd+Shift+-'],
+    'Ctrl+Shift+Home': ['Cmd+Shift+0'],
+    'Ctrl+Shift+Delete': ['Cmd+Shift+Backspace'],
+    F1: ['F1', 'Cmd+/'],
+    'Ctrl+Wheel': ['Cmd+Scroll'],
+  };
+  return groups.map((group) => ({
+    ...group,
+    note: group.note?.replace('your own PC', 'your own Mac'),
+    items: group.items
+      .map((item) => ({
+        ...item,
+        keys: item.keys.flatMap((key) => replace[key] ?? [key.replace(/^Ctrl\+/, 'Cmd+')]),
+      }))
+      .filter((item) => item.keys.length > 0),
+  })).map((group) => group.title === 'While ScreenPrompt is focused'
+    ? { ...group, items: [...group.items, { keys: ['Cmd+Q'], action: 'Quit (or the menu-bar icon)' }] }
+    : group);
+}
+
+export function shortcutGroups(layout: string, dev: boolean = __LOCAL_BUILD__, mac: boolean = IS_MAC): ShortcutGroup[] {
+  const groups = baseGroups(layout, dev, mac);
+  return mac ? macGroups(groups) : groups;
+}
+
+function baseGroups(layout: string, dev: boolean, mac: boolean): ShortcutGroup[] {
+  const pos = positionModifier(layout, mac);
   const devGroup = dev && DEV_GROUP ? [DEV_GROUP] : [];
   return [
     {

@@ -40,6 +40,40 @@
   overflow: hidden;
 }
 
+/*
+ * macOS close button: a 12px red "traffic light" dot at the left, like every Mac
+ * window. The cross only shows on hover, as macOS does.
+ */
+.mac-close {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  padding: 0;
+  margin-right: 3px;
+  border: 0.5px solid rgba(0, 0, 0, 0.2);
+  border-radius: 50%;
+  background: #ff5f57;
+  color: rgba(77, 0, 0, 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: default;
+}
+
+.mac-close svg {
+  opacity: 0;
+  transition: opacity var(--sp-fast) var(--sp-ease);
+}
+
+.title-bar:hover .mac-close svg,
+.mac-close:focus-visible svg {
+  opacity: 1;
+}
+
+.mac-close:active {
+  background: #bf4942;
+}
+
 .title-icon {
   width: 15px;
   height: 15px;

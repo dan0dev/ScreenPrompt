@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import type { FormatStyle } from '../editor/commands';
 import '../styles/FormatBar.css';
+import { mod } from '../utils/platform';
 
 export type { FormatStyle };
 
@@ -22,8 +23,8 @@ const ICON = {
 };
 
 const BUTTONS: { style: FormatStyle; label: string; icon: ReactNode }[] = [
-  { style: 'bold', label: 'Bold (Ctrl+B)', icon: <span className="format-glyph format-bold">B</span> },
-  { style: 'italic', label: 'Italic (Ctrl+I)', icon: <span className="format-glyph format-italic">I</span> },
+  { style: 'bold', label: `Bold (${mod()}+B)`, icon: <span className="format-glyph format-bold">B</span> },
+  { style: 'italic', label: `Italic (${mod()}+I)`, icon: <span className="format-glyph format-italic">I</span> },
   { style: 'strike', label: 'Strikethrough', icon: <span className="format-glyph format-strike">S</span> },
   { style: 'heading', label: 'Heading (press again for smaller, then off)', icon: <span className="format-glyph">H</span> },
   {

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 import { register, unregister, unregisterAll } from '@tauri-apps/plugin-global-shortcut';
+import { IS_MAC, primaryModifier } from '../utils/platform';
 
 export interface HotkeyHandlers {
   toggleVisibility: () => void;
@@ -64,14 +65,31 @@ function enqueue(task: () => Promise<unknown>) {
 // Position preset key bindings per layout.
 // Hungarian: Ctrl+Alt = AltGr on HU keyboards, so use Ctrl+Shift+1-9.
 // English: Ctrl+Alt+1-9 (no AltGr conflict).
-function positionPresetKeys(layout: string): string[] {
+// macOS: Control+Option+1-9 on every layout. Cmd+Shift+3/4/5 are the screenshot keys
+// and Cmd+Option+1-9 are headings in Google Docs and Pages.
+export function positionPresetKeys(layout: string, mac: boolean = IS_MAC): string[] {
+  if (mac) {
+    return Array.from({ length: 9 }, (_, i) => `Control+Alt+${i + 1}`);
+  }
   if (layout === 'hu') {
     return Array.from({ length: 9 }, (_, i) => `CmdOrCtrl+Shift+${i + 1}`);
   }
   return Array.from({ length: 9 }, (_, i) => `CmdOrCtrl+Alt+${i + 1}`);
 }
 
-export function useGlobalHotkeys(handlers: HotkeyHandlers, layout: string, autoScrolling: boolean) {
+// macOS: Cmd+Shift+Q is Log Out, so Quit is Cmd+Q from the app menu (and the
+// menu-bar icon). F1 needs fn on most Mac keyboards, so panic close is Cmd+Shift+Esc there.
+export const QUIT_KEY = 'CmdOrCtrl+Shift+Q';
+export function panicKey(mac: boolean = IS_MAC): string {
+  return mac ? 'CmdOrCtrl+Shift+Escape' : 'CmdOrCtrl+Shift+F1';
+}
+
+export function useGlobalHotkeys(
+  handlers: HotkeyHandlers,
+  layout: string,
+  autoScrolling: boolean,
+  mac: boolean = IS_MAC,
+) {
   const handlersRef = useRef(handlers);
   handlersRef.current = handlers;
 
@@ -96,15 +114,15 @@ export function useGlobalHotkeys(handlers: HotkeyHandlers, layout: string, autoS
       await tryRegister('CmdOrCtrl+Shift+Space', () => { if (mounted) h().toggleAutoScroll(); });
 
       // Position presets (3x3 grid)
-      const presetKeys = positionPresetKeys(layout);
+      const presetKeys = positionPresetKeys(layout, mac);
       for (let i = 0; i < 9; i++) {
         const index = i + 1;
         await tryRegister(presetKeys[i], () => { if (mounted) h().positionPreset(index); });
       }
 
       // App controls
-      await tryRegister('CmdOrCtrl+Shift+Q', () => { if (mounted) h().quit(); });
-      await tryRegister('CmdOrCtrl+Shift+F1', () => { if (mounted) h().panic(); });
+      if (!mac) await tryRegister(QUIT_KEY, () => { if (mounted) h().quit(); });
+      await tryRegister(panicKey(mac), () => { if (mounted) h().panic(); });
 
       // Local builds only: screenshots of the app itself (the official release
       // doesn't register it, and the Rust command refuses there too)
@@ -121,7 +139,7 @@ export function useGlobalHotkeys(handlers: HotkeyHandlers, layout: string, autoS
         unregisterAll().catch((e) => console.error('Failed to unregister hotkeys:', e)),
       );
     };
-  }, [layout]);
+  }, [layout, mac]);
 
   // Speed keys while auto-scrolling. Also re-runs after a layout pass, whose
   // unregisterAll removes them; the queue keeps it after that pass.
@@ -139,7 +157,7 @@ export function useGlobalHotkeys(handlers: HotkeyHandlers, layout: string, autoS
       mounted = false;
       enqueue(() => Promise.all(SCROLL_SPEED_KEYS.map((key) => unregister(key).catch(() => {}))));
     };
-  }, [autoScrolling, layout]);
+  }, [autoScrolling, layout, mac]);
 
   // Overlay-only shortcuts: these combos mean something in most other apps, so
   // they only act while the overlay has focus instead of being taken system-wide.
@@ -161,16 +179,33 @@ export function useGlobalHotkeys(handlers: HotkeyHandlers, layout: string, autoS
       KeyV: () => h().pasteReplace(),
       Delete: () => h().clearText(),
     };
+    // macOS keyboards mostly lack PageUp/PageDown/Home/Delete: Cmd+Shift+= / - / 0
+    // change the font size, and Cmd+Shift+Backspace clears
+    if (mac) {
+      actions.Equal = actions.PageUp;
+      actions.Minus = actions.PageDown;
+      actions.Digit0 = actions.Home;
+      actions.Backspace = actions.Delete;
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       // F1 on its own: the shortcut list (the usual help key)
-      if (e.code === 'F1' && !e.ctrlKey && !e.shiftKey && !e.altKey) {
+      if (e.code === 'F1' && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.altKey) {
         e.preventDefault();
         e.stopPropagation();
         h().toggleShortcuts();
         return;
       }
-      if (!e.ctrlKey || !e.shiftKey || e.altKey) return;
+      // macOS: Cmd+/ opens it too (F1 needs fn there). Cmd+Q is the app menu's
+      // (lib.rs), which quits through the same save-first path as the menu-bar icon.
+      if (mac && e.code === 'Slash' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        h().toggleShortcuts();
+        return;
+      }
+      // (On macOS Ctrl must be up too: Ctrl+Shift+arrows are Mission Control's)
+      if (!primaryModifier(e, mac) || (mac && e.ctrlKey) || !e.shiftKey || e.altKey) return;
       const action = actions[e.code];
       if (!action) return;
       e.preventDefault();
@@ -180,5 +215,5 @@ export function useGlobalHotkeys(handlers: HotkeyHandlers, layout: string, autoS
 
     window.addEventListener('keydown', onKeyDown, true);
     return () => window.removeEventListener('keydown', onKeyDown, true);
-  }, []);
+  }, [mac]);
 }
